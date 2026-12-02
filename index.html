@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c92e20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ドラムロール">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<title>ドラムロール</title>
+<style>
+:root{--red:#d93625;--dark:#242424;--muted:#777;--bg:#f5f5f5}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--dark);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;min-height:100vh}
+main{max-width:560px;margin:auto;min-height:100svh;padding:calc(18px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+h1{font-size:20px;margin:0;font-weight:800;letter-spacing:.03em}
+button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.ghost{background:#fff;border:1px solid #ddd;border-radius:12px;padding:10px 14px;font-weight:650}
+.panel{background:white;border-radius:22px;padding:22px;box-shadow:0 5px 24px #0000000a}
+.stage{display:flex;align-items:center;justify-content:center;flex:1;min-height:300px;margin:8px 0 20px;overflow:hidden}
+.logo{width:min(88vw,430px);max-height:42svh;object-fit:contain;display:block;filter:drop-shadow(0 4px 3px #0000000b)}
+.logo.spinning{animation:spin 1.15s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.status{text-align:center;font-size:14px;color:var(--muted);min-height:24px;margin:0 0 14px}
+.time{font-size:14px;text-align:center;color:#666;margin-bottom:14px;font-variant-numeric:tabular-nums}
+.primary{width:100%;border-radius:17px;padding:19px;background:var(--red);color:white;font-weight:900;font-size:23px;letter-spacing:.08em;box-shadow:0 5px 0 #a92117}
+.primary:active{transform:translateY(2px);box-shadow:0 3px 0 #a92117}
+.stop{width:100%;border-radius:15px;padding:15px;background:#333;color:white;font-weight:750;margin-top:12px}
+.stop:disabled,.primary:disabled{opacity:.42;cursor:default}
+.hidden{display:none!important}
+.setting-title{font-size:17px;margin:0 0 18px}
+.field{margin:18px 0}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:8px}
+input[type=number]{width:100%;font-size:18px;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--red)}
+input[type=file]{width:100%;font-size:13px}
+.help{font-size:12px;line-height:1.65;color:#777;margin-top:7px}
+.file-state{font-size:12px;color:#39804a;margin-top:6px;overflow-wrap:anywhere}
+.save{width:100%;padding:15px;background:var(--red);color:white;border-radius:13px;font-weight:800;margin-top:12px}
+.back{width:100%;padding:14px;background:#eee;border-radius:13px;font-weight:700;margin-top:10px}
+.note{font-size:11px;color:#888;text-align:center;line-height:1.6;margin-top:18px}
+#countdown{font-size:38px;font-weight:850;letter-spacing:.03em;text-align:center;font-variant-numeric:tabular-nums}
+footer{font-size:11px;color:#999;text-align:center;padding-top:12px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>ドラムロール</h1><button class="ghost" id="settingsOpen">⚙ 設定</button></header>
+
+<section id="home" style="display:flex;flex-direction:column;flex:1">
+  <div class="stage"><img class="logo" id="logo" src="assets/logo.jpeg" alt="ロゴ"></div>
+  <p class="status" id="status">STARTを押して演出開始</p>
+  <div id="countdown" class="time"></div>
+  <button class="primary" id="start">START</button>
+  <button class="stop" id="stop" disabled>STOP</button>
+  <p class="note">音が出ない場合は、端末の消音設定・音量をご確認ください。</p>
+</section>
+
+<section id="settings" class="panel hidden">
+  <h2 class="setting-title">演出設定</h2>
+  <div class="field">
+    <label for="duration">ドラムロール再生時間（秒）</label>
+    <input id="duration" type="number" min="1" max="300" step="1" value="5" inputmode="numeric">
+    <div class="help">1〜300秒。指定時間が経過するとシンバルを鳴らして終了します。</div>
+  </div>
+  <div class="field">
+    <label for="volume">音量ブースト：<span id="volumeLabel">130%</span></label>
+    <input id="volume" type="range" min="0" max="200" value="130">
+    <div class="help">100%が標準音量。屋外利用を想定し、初期値を130%に設定しています。200%まで増幅できます（音源や端末の性能により音割れする場合があります）。</div>
+  <div class="field">
+    <label for="rollFile">ドラムロール音源（MP3 / M4A / WAV）</label>
+    <input id="rollFile" type="file" accept="audio/*">
+    <div class="file-state" id="rollState">音源未登録</div>
+  </div>
+  <div class="field">
+    <label for="cymbalFile">締めシンバル音源（MP3 / M4A / WAV）</label>
+    <input id="cymbalFile" type="file" accept="audio/*">
+    <div class="file-state" id="cymbalState">音源未登録</div>
+  </div>
+  <button class="save" id="save">設定を保存</button>
+  <button class="back" id="settingsBack">戻る</button>
+  <p class="help">音源は端末内に保存され、次回以降もオフラインで使えます。ドラムロール音源はループ再生されます。</p>
+</section>
+<footer>オフライン対応・端末内保存</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let db, rollBlob=null, cymbalBlob=null, rollUrl=null, cymbalUrl=null;
+let rollAudio=null, cymbalAudio=null, timer=null, startedAt=0, durationMs=5000, running=false;
+let audioCtx=null, rollGain=null, cymbalGain=null;
+const DB_NAME='drumroll-local-v1';
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME,1);
+  req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('assets'))d.createObjectStore('assets');if(!d.objectStoreNames.contains('settings'))d.createObjectStore('settings')};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+}
+function dbGet(store,key){return new Promise((resolve,reject)=>{const r=db.transaction(store).objectStore(store).get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function dbPut(store,key,value){return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+function setAudio(){
+ if(rollUrl)URL.revokeObjectURL(rollUrl);if(cymbalUrl)URL.revokeObjectURL(cymbalUrl);
+ rollUrl=rollBlob?URL.createObjectURL(rollBlob):null;cymbalUrl=cymbalBlob?URL.createObjectURL(cymbalBlob):null;
+ rollAudio=rollUrl?new Audio(rollUrl):null;cymbalAudio=cymbalUrl?new Audio(cymbalUrl):null;
+ if(rollAudio){rollAudio.loop=true;rollAudio.preload='auto'}
+ if(cymbalAudio)cymbalAudio.preload='auto';
+ rollGain=null;cymbalGain=null;
+}
+function setupAudioGraph(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ if(!audioCtx)audioCtx=new AC();
+ if(rollAudio&&!rollGain){const src=audioCtx.createMediaElementSource(rollAudio);rollGain=audioCtx.createGain();const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=10;comp.ratio.value=8;comp.attack.value=0.003;comp.release.value=0.18;src.connect(rollGain);rollGain.connect(comp);comp.connect(audioCtx.destination)}
+ if(cymbalAudio&&!cymbalGain){const src=audioCtx.createMediaElementSource(cymbalAudio);cymbalGain=audioCtx.createGain();const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=10;comp.ratio.value=8;comp.attack.value=0.003;comp.release.value=0.18;src.connect(cymbalGain);cymbalGain.connect(comp);comp.connect(audioCtx.destination)}
+ applyVolume();
+}
+function applyVolume(){
+ const v=Number($('volume').value)/100;
+ if(rollGain)rollGain.gain.value=v;else if(rollAudio)rollAudio.volume=Math.min(1,v);
+ if(cymbalGain)cymbalGain.gain.value=v;else if(cymbalAudio)cymbalAudio.volume=Math.min(1,v);
+ $('volumeLabel').textContent=Math.round(v*100)+'%';
+}
+async function loadBundledAudio(){
+ async function get(path){try{const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error('not found');return await r.blob()}catch(e){return null}}
+ const bundledRoll=await get('./audio/drumroll.mp3');
+ const bundledCymbal=await get('./audio/cymbal.mp3');
+ const savedRoll=await dbGet('assets','roll');const savedCymbal=await dbGet('assets','cymbal');
+ rollBlob=savedRoll||bundledRoll||null;cymbalBlob=savedCymbal||bundledCymbal||null;
+ if(!savedRoll&&bundledRoll)await dbPut('assets','roll',bundledRoll);
+ if(!savedCymbal&&bundledCymbal)await dbPut('assets','cymbal',bundledCymbal);
+}
+function updateFileStates(){
+ $('rollState').textContent=rollBlob?'登録済み（端末内保存）':'音源未登録';
+ $('cymbalState').textContent=cymbalBlob?'登録済み（端末内保存）':'音源未登録';
+}
+function showSettings(show){
+ $('home').classList.toggle('hidden',show);$('settings').classList.toggle('hidden',!show);
+ $('settingsOpen').classList.toggle('hidden',show);
+}
+function stopAudio(){if(rollAudio){rollAudio.pause();rollAudio.currentTime=0}}
+function finish(playCymbal){
+ clearInterval(timer);timer=null;running=false;stopAudio();
+ $('logo').classList.remove('spinning');$('start').disabled=false;$('stop').disabled=true;$('countdown').textContent='';
+ $('status').textContent=playCymbal?'終了！':'停止しました';
+ if(playCymbal&&cymbalAudio){cymbalAudio.currentTime=0;applyVolume();cymbalAudio.play().catch(()=>{$('status').textContent='終了（シンバル音を再生できませんでした）'})}
+}
+function tick(){
+ const remain=Math.max(0,durationMs-(performance.now()-startedAt));
+ $('countdown').textContent=(remain/1000).toFixed(1)+' 秒';
+ if(remain<=0)finish(true);
+}
+async function start(){
+ if(running)return;
+ if(!rollAudio||!cymbalAudio){$('status').textContent='audioフォルダに音源を配置するか、設定画面から音源を選択してください';return}
+ durationMs=Math.max(1,Math.min(300,Number($('duration').value)||5))*1000;
+ running=true;$('start').disabled=true;$('stop').disabled=false;$('status').textContent='ドラムロール中…';
+ $('logo').classList.add('spinning');rollAudio.currentTime=0;
+ try{setupAudioGraph();if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();applyVolume();await rollAudio.play()}catch(e){running=false;$('logo').classList.remove('spinning');$('start').disabled=false;$('stop').disabled=true;$('status').textContent='音声を再生できません。設定を確認してください。';return}
+ startedAt=performance.now();tick();timer=setInterval(tick,50);
+}
+$('start').addEventListener('click',start);
+$('stop').addEventListener('click',()=>finish(false));
+$('settingsOpen').addEventListener('click',()=>showSettings(true));
+$('settingsBack').addEventListener('click',()=>showSettings(false));
+$('volume').addEventListener('input',applyVolume);
+$('rollFile').addEventListener('change',e=>{if(e.target.files[0]){rollBlob=e.target.files[0];updateFileStates()}});
+$('cymbalFile').addEventListener('change',e=>{if(e.target.files[0]){cymbalBlob=e.target.files[0];updateFileStates()}});
+$('save').addEventListener('click',async()=>{
+ const sec=Math.max(1,Math.min(300,Number($('duration').value)||5));
+ $('duration').value=sec;
+ await dbPut('settings','duration',sec);await dbPut('settings','volume',Number($('volume').value));
+ if(rollBlob)await dbPut('assets','roll',rollBlob);if(cymbalBlob)await dbPut('assets','cymbal',cymbalBlob);
+ setAudio();updateFileStates();$('status').textContent='設定を保存しました';showSettings(false);
+});
+(async()=>{
+ try{
+  db=await openDB();const d=await dbGet('settings','duration');const v=await dbGet('settings','volume');
+  await loadBundledAudio();
+  $('duration').value=d||5;$('volume').value=v??130;
+  setAudio();applyVolume();updateFileStates();if(!rollBlob||!cymbalBlob)$('status').textContent='audioフォルダに音源を配置してください（README参照）';
+ }catch(e){$('status').textContent='端末内保存を初期化できませんでした'}
+ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+})();
+</script>
+</body></html>
