@@ -69,6 +69,7 @@ footer{font-size:11px;color:#999;text-align:center;padding-top:12px}
     <label for="volume">音量ブースト：<span id="volumeLabel">130%</span></label>
     <input id="volume" type="range" min="0" max="200" value="130">
     <div class="help">100%が標準音量。屋外利用を想定し、初期値を130%に設定しています。200%まで増幅できます（音源や端末の性能により音割れする場合があります）。</div>
+  </div>
   <div class="field">
     <label for="rollFile">ドラムロール音源（MP3 / M4A / WAV）</label>
     <input id="rollFile" type="file" accept="audio/*">
@@ -89,7 +90,7 @@ footer{font-size:11px;color:#999;text-align:center;padding-top:12px}
 const $ = id => document.getElementById(id);
 let db, rollBlob=null, cymbalBlob=null, rollUrl=null, cymbalUrl=null;
 let rollAudio=null, cymbalAudio=null, timer=null, startedAt=0, durationMs=5000, running=false;
-let audioCtx=null, rollGain=null, cymbalGain=null;
+let audioCtx=null, rollGain=null, cymbalGain=null, cymbalBuffer=null;
 const DB_NAME='drumroll-local-v1';
 
 function openDB(){
@@ -107,15 +108,32 @@ function setAudio(){
  rollAudio=rollUrl?new Audio(rollUrl):null;cymbalAudio=cymbalUrl?new Audio(cymbalUrl):null;
  if(rollAudio){rollAudio.loop=true;rollAudio.preload='auto'}
  if(cymbalAudio)cymbalAudio.preload='auto';
- rollGain=null;cymbalGain=null;
+ rollGain=null;cymbalGain=null;cymbalBuffer=null;
 }
 function setupAudioGraph(){
  const AC=window.AudioContext||window.webkitAudioContext;
  if(!AC)return;
  if(!audioCtx)audioCtx=new AC();
  if(rollAudio&&!rollGain){const src=audioCtx.createMediaElementSource(rollAudio);rollGain=audioCtx.createGain();const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=10;comp.ratio.value=8;comp.attack.value=0.003;comp.release.value=0.18;src.connect(rollGain);rollGain.connect(comp);comp.connect(audioCtx.destination)}
- if(cymbalAudio&&!cymbalGain){const src=audioCtx.createMediaElementSource(cymbalAudio);cymbalGain=audioCtx.createGain();const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=10;comp.ratio.value=8;comp.attack.value=0.003;comp.release.value=0.18;src.connect(cymbalGain);cymbalGain.connect(comp);comp.connect(audioCtx.destination)}
+ if(cymbalAudio&&!cymbalGain){
+  cymbalGain=audioCtx.createGain();
+  const comp=audioCtx.createDynamicsCompressor();
+  comp.threshold.value=-8;
+  comp.knee.value=10;
+  comp.ratio.value=8;
+  comp.attack.value=0.003;
+  comp.release.value=0.18;
+  cymbalGain.connect(comp);
+  comp.connect(audioCtx.destination);
+ }
  applyVolume();
+}
+async function prepareCymbalBuffer(){
+ if(!audioCtx||!cymbalBlob)return;
+ if(!cymbalBuffer){
+  const data=await cymbalBlob.arrayBuffer();
+  cymbalBuffer=await audioCtx.decodeAudioData(data);
+ }
 }
 function applyVolume(){
  const v=Number($('volume').value)/100;
@@ -142,10 +160,31 @@ function showSettings(show){
 }
 function stopAudio(){if(rollAudio){rollAudio.pause();rollAudio.currentTime=0}}
 function finish(playCymbal){
- clearInterval(timer);timer=null;running=false;stopAudio();
- $('logo').classList.remove('spinning');$('start').disabled=false;$('stop').disabled=true;$('countdown').textContent='';
+ clearInterval(timer);
+ timer=null;
+ running=false;
+ stopAudio();
+
+ $('logo').classList.remove('spinning');
+ $('start').disabled=false;
+ $('stop').disabled=true;
+ $('countdown').textContent='';
  $('status').textContent=playCymbal?'終了！':'停止しました';
- if(playCymbal&&cymbalAudio){cymbalAudio.currentTime=0;applyVolume();cymbalAudio.play().catch(()=>{$('status').textContent='終了（シンバル音を再生できませんでした）'})}
+
+ if(playCymbal){
+  try{
+   if(audioCtx&&cymbalBuffer&&cymbalGain){
+    const source=audioCtx.createBufferSource();
+    source.buffer=cymbalBuffer;
+    source.connect(cymbalGain);
+    source.start(0);
+   }else{
+    throw new Error('シンバル音源が準備されていません');
+   }
+  }catch(e){
+   $('status').textContent='終了（シンバル音を再生できませんでした）';
+  }
+ }
 }
 function tick(){
  const remain=Math.max(0,durationMs-(performance.now()-startedAt));
@@ -158,7 +197,31 @@ async function start(){
  durationMs=Math.max(1,Math.min(300,Number($('duration').value)||5))*1000;
  running=true;$('start').disabled=true;$('stop').disabled=false;$('status').textContent='ドラムロール中…';
  $('logo').classList.add('spinning');rollAudio.currentTime=0;
- try{setupAudioGraph();if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();applyVolume();await rollAudio.play()}catch(e){running=false;$('logo').classList.remove('spinning');$('start').disabled=false;$('stop').disabled=true;$('status').textContent='音声を再生できません。設定を確認してください。';return}
+ try{
+  setupAudioGraph();
+
+  if(audioCtx&&audioCtx.state==='suspended'){
+   await audioCtx.resume();
+  }
+
+  // シンバル音源を事前にデコードしておく
+  try{
+   await prepareCymbalBuffer();
+  }catch(e){
+   cymbalBuffer=null;
+  }
+
+  applyVolume();
+  await rollAudio.play();
+
+ }catch(e){
+  running=false;
+  $('logo').classList.remove('spinning');
+  $('start').disabled=false;
+  $('stop').disabled=true;
+  $('status').textContent='音声を再生できません。設定を確認してください。';
+  return;
+ }
  startedAt=performance.now();tick();timer=setInterval(tick,50);
 }
 $('start').addEventListener('click',start);
