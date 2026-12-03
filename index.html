@@ -19,11 +19,11 @@ h1{font-size:20px;margin:0;font-weight:800;letter-spacing:.03em}
 button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
 .ghost{background:#fff;border:1px solid #ddd;border-radius:12px;padding:10px 14px;font-weight:650}
 .panel{background:white;border-radius:22px;padding:22px;box-shadow:0 5px 24px #0000000a}
-.stage{display:flex;align-items:center;justify-content:center;flex:1;min-height:300px;margin:8px 0 20px;overflow:hidden}
-.logo{width:min(88vw,430px);max-height:42svh;object-fit:contain;display:block;filter:drop-shadow(0 4px 3px #0000000b)}
+.stage{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;margin:0 0 14px;overflow:hidden}
+.logo{width:min(94vw,520px);max-height:64svh;object-fit:contain;display:block;filter:drop-shadow(0 4px 3px #0000000b)}
 .logo.spinning{animation:spin 1.15s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.status{text-align:center;font-size:14px;color:var(--muted);min-height:24px;margin:0 0 14px}
+.status{display:none!important}
 .time{font-size:14px;text-align:center;color:#666;margin-bottom:14px;font-variant-numeric:tabular-nums}
 .primary{width:100%;border-radius:17px;padding:19px;background:var(--red);color:white;font-weight:900;font-size:23px;letter-spacing:.08em;box-shadow:0 5px 0 #a92117}
 .primary:active{transform:translateY(2px);box-shadow:0 3px 0 #a92117}
@@ -41,7 +41,7 @@ input[type=file]{width:100%;font-size:13px}
 .save{width:100%;padding:15px;background:var(--red);color:white;border-radius:13px;font-weight:800;margin-top:12px}
 .back{width:100%;padding:14px;background:#eee;border-radius:13px;font-weight:700;margin-top:10px}
 .note{font-size:11px;color:#888;text-align:center;line-height:1.6;margin-top:18px}
-#countdown{font-size:38px;font-weight:850;letter-spacing:.03em;text-align:center;font-variant-numeric:tabular-nums}
+#countdown{display:none!important}
 footer{font-size:11px;color:#999;text-align:center;padding-top:12px}
 </style>
 </head>
@@ -50,7 +50,7 @@ footer{font-size:11px;color:#999;text-align:center;padding-top:12px}
 <header><h1>ドラムロール</h1><button class="ghost" id="settingsOpen">⚙ 設定</button></header>
 
 <section id="home" style="display:flex;flex-direction:column;flex:1">
-  <div class="stage"><img class="logo" id="logo" src="assets/logo.jpeg" alt="ロゴ"></div>
+  <div class="stage"><img class="logo" id="logo" src="assets/logo.png" alt="ロゴ"></div>
   <p class="status" id="status">STARTを押して演出開始</p>
   <div id="countdown" class="time"></div>
   <button class="primary" id="start">START</button>
